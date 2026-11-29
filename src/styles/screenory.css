@@ -749,9 +749,119 @@ textarea {
 }
 
 .panel__title {
-  margin: 0 0 1rem;
-  font-size: 1.1rem;
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
   font-weight: 700;
+}
+
+.panel__subtitle {
+  margin: 0 0 1.1rem;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.field__required {
+  color: var(--danger);
+}
+
+.field__input--error {
+  border-color: var(--danger);
+}
+
+.field__input--error:focus {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.22);
+}
+
+.field__error {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+  color: #fda4af;
+}
+
+.field__hint {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.form-feedback {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.form-feedback--success {
+  background: var(--success-soft);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #6ee7b7;
+}
+
+.review-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+.review-form__row {
+  display: grid;
+  grid-template-columns: 2fr 130px 1fr;
+  gap: 0.85rem;
+  align-items: start;
+}
+
+.review-box {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.95rem 1.1rem;
+}
+
+.review-box__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.45rem;
+}
+
+.review-box__title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.review-box__score {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-full);
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  color: #fcd34d;
+}
+
+.review-box__text {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+}
+
+.review-box__empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.review-box__actions {
+  margin-top: 0.75rem;
+  display: flex;
+  gap: 0.5rem;
 }
 
 .watchlist-filters {
@@ -894,7 +1004,8 @@ textarea {
     width: 120px;
   }
 
-  .watchlist-form-grid {
+  .watchlist-form-grid,
+  .review-form__row {
     grid-template-columns: 1fr;
   }
 }

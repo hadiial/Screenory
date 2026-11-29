@@ -1,8 +1,15 @@
+import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { StatusState } from '../components/StatusState'
 import { useWatchlist } from '../context/WatchlistContext'
 import { useShowDetail } from '../hooks/useShowDetail'
-import type { WatchStatus } from '../types/show'
+import type { Show, WatchlistNote, WatchStatus } from '../types/show'
+
+interface ReviewFormErrors {
+  noteTitle?: string
+  note?: string
+  personalRating?: string
+}
 
 function stripHtmlTags(html: string | null): string {
   if (!html) {
@@ -12,13 +19,271 @@ function stripHtmlTags(html: string | null): string {
   return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
+function validateReviewForm(
+  noteTitle: string,
+  note: string,
+  ratingInput: string,
+): ReviewFormErrors {
+  const errors: ReviewFormErrors = {}
+
+  if (noteTitle.trim().length === 0) {
+    errors.noteTitle = 'Judul catatan wajib diisi.'
+  }
+
+  if (note.trim().length < 10) {
+    errors.note = 'Isi ulasan minimal 10 karakter.'
+  }
+
+  if (ratingInput.trim() === '') {
+    errors.personalRating = 'Skor wajib diisi antara 1 hingga 10.'
+  } else {
+    const parsed = Number(ratingInput)
+    if (Number.isNaN(parsed) || parsed < 1 || parsed > 10) {
+      errors.personalRating = 'Skor harus berupa angka antara 1 sampai 10.'
+    }
+  }
+
+  return errors
+}
+
+interface ReviewNoteFormProps {
+  show: Show
+  savedItem: WatchlistNote | undefined
+  onSave: (payload: {
+    status: WatchStatus
+    noteTitle: string
+    note: string
+    personalRating: number
+  }) => void
+  onDeleteNote: () => void
+}
+
+function ReviewNoteForm({
+  show,
+  savedItem,
+  onSave,
+  onDeleteNote,
+}: ReviewNoteFormProps) {
+  const [noteTitle, setNoteTitle] = useState(savedItem?.noteTitle ?? '')
+  const [note, setNote] = useState(savedItem?.note ?? '')
+  const [ratingInput, setRatingInput] = useState(
+    savedItem?.personalRating !== null && savedItem?.personalRating !== undefined
+      ? String(savedItem.personalRating)
+      : '',
+  )
+  const [status, setStatus] = useState<WatchStatus>(
+    savedItem?.status ?? 'watching',
+  )
+  const [errors, setErrors] = useState<ReviewFormErrors>({})
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+
+  const hasSavedNote = Boolean(
+    savedItem &&
+      (savedItem.noteTitle.trim() !== '' ||
+        savedItem.note.trim() !== '' ||
+        savedItem.personalRating !== null),
+  )
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    const validationErrors = validateReviewForm(noteTitle, note, ratingInput)
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors)
+      setSuccessMessage(null)
+      return
+    }
+
+    onSave({
+      status,
+      noteTitle: noteTitle.trim(),
+      note: note.trim(),
+      personalRating: Number(ratingInput),
+    })
+
+    setErrors({})
+    setSuccessMessage(
+      `Catatan untuk "${show.name}" berhasil disimpan ke watchlist.`,
+    )
+  }
+
+  const handleClearNote = () => {
+    onDeleteNote()
+    setNoteTitle('')
+    setNote('')
+    setRatingInput('')
+    setErrors({})
+    setSuccessMessage('Catatan ulasan berhasil dihapus.')
+  }
+
+  return (
+    <section className="panel" aria-label="Form catatan dan ulasan pribadi">
+      <h2 className="panel__title">
+        {hasSavedNote
+          ? 'Perbarui Catatan & Ulasan Pribadi'
+          : 'Tambah Catatan & Ulasan Tontonan'}
+      </h2>
+      <p className="panel__subtitle">
+        {savedItem
+          ? 'Catatan Anda otomatis tersimpan pada koleksi Watchlist.'
+          : 'Menyimpan catatan akan otomatis menambahkan tayangan ini ke Watchlist Anda.'}
+      </p>
+
+      {successMessage && (
+        <div className="form-feedback form-feedback--success" role="status">
+          {successMessage}
+        </div>
+      )}
+
+      <form className="review-form" onSubmit={handleSubmit} noValidate>
+        <div className="review-form__row">
+          <div className="field">
+            <label htmlFor="review-title" className="field__label">
+              Judul Catatan <span className="field__required">*</span>
+            </label>
+            <input
+              id="review-title"
+              type="text"
+              className={`field__input ${
+                errors.noteTitle ? 'field__input--error' : ''
+              }`}
+              placeholder="Contoh: Alur cerita sangat menegangkan"
+              value={noteTitle}
+              onChange={(event) => {
+                setNoteTitle(event.target.value)
+                if (errors.noteTitle) {
+                  setErrors((prev) => ({ ...prev, noteTitle: undefined }))
+                }
+                setSuccessMessage(null)
+              }}
+              aria-invalid={Boolean(errors.noteTitle)}
+              aria-describedby={
+                errors.noteTitle ? 'review-title-error' : undefined
+              }
+            />
+            {errors.noteTitle && (
+              <p id="review-title-error" className="field__error" role="alert">
+                {errors.noteTitle}
+              </p>
+            )}
+          </div>
+
+          <div className="field">
+            <label htmlFor="review-score" className="field__label">
+              Skor (1–10) <span className="field__required">*</span>
+            </label>
+            <input
+              id="review-score"
+              type="number"
+              min={1}
+              max={10}
+              step={0.5}
+              className={`field__input ${
+                errors.personalRating ? 'field__input--error' : ''
+              }`}
+              placeholder="1–10"
+              value={ratingInput}
+              onChange={(event) => {
+                setRatingInput(event.target.value)
+                if (errors.personalRating) {
+                  setErrors((prev) => ({ ...prev, personalRating: undefined }))
+                }
+                setSuccessMessage(null)
+              }}
+              aria-invalid={Boolean(errors.personalRating)}
+              aria-describedby={
+                errors.personalRating ? 'review-score-error' : undefined
+              }
+            />
+            {errors.personalRating && (
+              <p id="review-score-error" className="field__error" role="alert">
+                {errors.personalRating}
+              </p>
+            )}
+          </div>
+
+          <div className="field">
+            <label htmlFor="review-status" className="field__label">
+              Status Menonton
+            </label>
+            <select
+              id="review-status"
+              className="field__select"
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value as WatchStatus)
+                setSuccessMessage(null)
+              }}
+            >
+              <option value="plan_to_watch">Plan to Watch</option>
+              <option value="watching">Watching</option>
+              <option value="completed">Completed</option>
+              <option value="dropped">Dropped</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="review-body" className="field__label">
+            Isi Ulasan <span className="field__required">*</span>
+          </label>
+          <textarea
+            id="review-body"
+            className={`field__textarea ${
+              errors.note ? 'field__input--error' : ''
+            }`}
+            placeholder="Tulis ulasan, kesan karakter, atau catatan episode (minimal 10 karakter)..."
+            value={note}
+            onChange={(event) => {
+              setNote(event.target.value)
+              if (errors.note) {
+                setErrors((prev) => ({ ...prev, note: undefined }))
+              }
+              setSuccessMessage(null)
+            }}
+            aria-invalid={Boolean(errors.note)}
+            aria-describedby={
+              errors.note ? 'review-body-error' : 'review-body-hint'
+            }
+          />
+          {errors.note ? (
+            <p id="review-body-error" className="field__error" role="alert">
+              {errors.note}
+            </p>
+          ) : (
+            <p id="review-body-hint" className="field__hint">
+              {note.trim().length} karakter (minimal 10 karakter)
+            </p>
+          )}
+        </div>
+
+        <div className="detail-card__actions">
+          <button type="submit" className="btn btn--primary">
+            {hasSavedNote ? 'Simpan Perubahan Catatan' : 'Simpan Catatan'}
+          </button>
+
+          {hasSavedNote && (
+            <button
+              type="button"
+              className="btn btn--danger"
+              onClick={handleClearNote}
+            >
+              Hapus Catatan
+            </button>
+          )}
+        </div>
+      </form>
+    </section>
+  )
+}
+
 export function ShowDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { data: show, loading, error, isEmpty, refetch } = useShowDetail(id)
   const {
     addToWatchlist,
     removeFromWatchlist,
-    updateWatchlistNote,
+    clearWatchlistNote,
     getWatchlistNote,
   } = useWatchlist()
 
@@ -184,75 +449,13 @@ export function ShowDetailPage() {
             </div>
           </article>
 
-          {savedItem && (
-            <section className="panel" aria-label="Catatan watchlist pribadi">
-              <h2 className="panel__title">Catatan &amp; Status Tontonan Anda</h2>
-
-              <div className="watchlist-form-grid">
-                <div className="field">
-                  <label htmlFor="detail-watch-status" className="field__label">
-                    Status Menonton
-                  </label>
-                  <select
-                    id="detail-watch-status"
-                    className="field__select"
-                    value={savedItem.status}
-                    onChange={(event) =>
-                      updateWatchlistNote(show.id, {
-                        status: event.target.value as WatchStatus,
-                      })
-                    }
-                  >
-                    <option value="plan_to_watch">Plan to Watch</option>
-                    <option value="watching">Watching</option>
-                    <option value="completed">Completed</option>
-                    <option value="dropped">Dropped</option>
-                  </select>
-                </div>
-
-                <div className="field">
-                  <label htmlFor="detail-personal-rating" className="field__label">
-                    Rating Pribadi (1–10)
-                  </label>
-                  <input
-                    id="detail-personal-rating"
-                    type="number"
-                    min={1}
-                    max={10}
-                    step={0.5}
-                    className="field__input"
-                    placeholder="Contoh: 8.5"
-                    value={savedItem.personalRating ?? ''}
-                    onChange={(event) => {
-                      const raw = event.target.value
-                      const parsed = raw === '' ? null : Number(raw)
-                      updateWatchlistNote(show.id, {
-                        personalRating:
-                          parsed !== null && !Number.isNaN(parsed)
-                            ? Math.min(10, Math.max(1, parsed))
-                            : null,
-                      })
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div className="field">
-                <label htmlFor="detail-watch-note" className="field__label">
-                  Catatan / Ulasan Pribadi
-                </label>
-                <textarea
-                  id="detail-watch-note"
-                  className="field__textarea"
-                  placeholder="Tulis kesan, episode terakhir yang ditonton, atau ulasan singkat..."
-                  value={savedItem.note}
-                  onChange={(event) =>
-                    updateWatchlistNote(show.id, { note: event.target.value })
-                  }
-                />
-              </div>
-            </section>
-          )}
+          <ReviewNoteForm
+            key={`${show.id}-${savedItem ? 'saved' : 'new'}`}
+            show={show}
+            savedItem={savedItem}
+            onSave={(payload) => addToWatchlist(show, payload)}
+            onDeleteNote={() => clearWatchlistNote(show.id)}
+          />
         </>
       )}
     </section>

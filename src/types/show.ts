@@ -58,6 +58,7 @@ export interface WatchlistNote {
   rating: number | null
   premiered: string | null
   status: WatchStatus
+  noteTitle: string
   note: string
   personalRating: number | null
   addedAt: string
@@ -65,16 +66,10 @@ export interface WatchlistNote {
 }
 
 export type UpdateWatchlistNoteInput = Partial<
-  Pick<WatchlistNote, 'status' | 'note' | 'personalRating'>
+  Pick<WatchlistNote, 'status' | 'noteTitle' | 'note' | 'personalRating'>
 >
 
-export type ShowSortBy =
-  | 'rating_desc'
-  | 'rating_asc'
-  | 'name_asc'
-  | 'name_desc'
-  | 'premiered_desc'
-  | 'premiered_asc'
+export type ShowSortBy = 'rating-desc' | 'title-asc' | 'newest'
 
 export type ShowStatusFilter =
   | 'all'
@@ -87,6 +82,5 @@ export interface ShowFilters {
   search: string
   genre: string
   status: ShowStatusFilter
-  minRating: number
   sortBy: ShowSortBy
 }

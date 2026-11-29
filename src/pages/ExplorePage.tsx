@@ -1,24 +1,44 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { FilterToolbar } from '../components/FilterToolbar'
 import { Pagination } from '../components/Pagination'
 import { ShowCard } from '../components/ShowCard'
 import { StatusState } from '../components/StatusState'
 import { useWatchlist } from '../context/WatchlistContext'
 import { useShows } from '../hooks/useShows'
-import type {
-  Show,
-  ShowFilters,
-  ShowSortBy,
-  ShowStatusFilter,
-} from '../types/show'
+import type { Show, ShowSortBy, ShowStatusFilter } from '../types/show'
 
 const PAGE_SIZE = 12
+const DEFAULT_SORT: ShowSortBy = 'rating-desc'
+const VALID_SORTS: ShowSortBy[] = ['rating-desc', 'title-asc', 'newest']
+const VALID_STATUSES: ShowStatusFilter[] = [
+  'all',
+  'Running',
+  'Ended',
+  'To Be Determined',
+  'In Development',
+]
 
-const INITIAL_FILTERS: ShowFilters = {
-  search: '',
-  genre: 'all',
-  status: 'all',
-  minRating: 0,
-  sortBy: 'rating_desc',
+function parseSortParam(value: string | null): ShowSortBy {
+  if (value && VALID_SORTS.includes(value as ShowSortBy)) {
+    return value as ShowSortBy
+  }
+  return DEFAULT_SORT
+}
+
+function parseStatusParam(value: string | null): ShowStatusFilter {
+  if (value && VALID_STATUSES.includes(value as ShowStatusFilter)) {
+    return value as ShowStatusFilter
+  }
+  return 'all'
+}
+
+function parsePageParam(value: string | null): number {
+  const parsed = Number(value)
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    return 1
+  }
+  return parsed
 }
 
 function sortShows(shows: Show[], sortBy: ShowSortBy): Show[] {
@@ -26,18 +46,12 @@ function sortShows(shows: Show[], sortBy: ShowSortBy): Show[] {
 
   sorted.sort((a, b) => {
     switch (sortBy) {
-      case 'rating_desc':
+      case 'rating-desc':
         return (b.rating.average ?? -1) - (a.rating.average ?? -1)
-      case 'rating_asc':
-        return (a.rating.average ?? 99) - (b.rating.average ?? 99)
-      case 'name_asc':
+      case 'title-asc':
         return a.name.localeCompare(b.name)
-      case 'name_desc':
-        return b.name.localeCompare(a.name)
-      case 'premiered_desc':
+      case 'newest':
         return (b.premiered ?? '').localeCompare(a.premiered ?? '')
-      case 'premiered_asc':
-        return (a.premiered ?? '9999').localeCompare(b.premiered ?? '9999')
     }
   })
 
@@ -47,46 +61,43 @@ function sortShows(shows: Show[], sortBy: ShowSortBy): Show[] {
 export function ExplorePage() {
   const { data: shows, loading, error, isEmpty, refetch } = useShows()
   const { addToWatchlist, removeFromWatchlist, isInWatchlist } = useWatchlist()
+  const [searchParams, setSearchParams] = useSearchParams()
 
-  const [filters, setFilters] = useState<ShowFilters>(INITIAL_FILTERS)
-  const [currentPage, setCurrentPage] = useState(1)
+  const search = searchParams.get('q') ?? ''
+  const genre = searchParams.get('genre') ?? 'all'
+  const status = parseStatusParam(searchParams.get('status'))
+  const sortBy = parseSortParam(searchParams.get('sort'))
+  const currentPage = parsePageParam(searchParams.get('page'))
 
   const availableGenres = useMemo(() => {
     const genreSet = new Set<string>()
     shows.forEach((show) => {
-      show.genres.forEach((genre) => genreSet.add(genre))
+      show.genres.forEach((item) => genreSet.add(item))
     })
     return Array.from(genreSet).sort((a, b) => a.localeCompare(b))
   }, [shows])
 
   const filteredShows = useMemo(() => {
-    const keyword = filters.search.trim().toLowerCase()
+    const keyword = search.trim().toLowerCase()
 
     const matched = shows.filter((show) => {
       if (keyword && !show.name.toLowerCase().includes(keyword)) {
         return false
       }
 
-      if (filters.genre !== 'all' && !show.genres.includes(filters.genre)) {
+      if (genre !== 'all' && !show.genres.includes(genre)) {
         return false
       }
 
-      if (filters.status !== 'all' && show.status !== filters.status) {
+      if (status !== 'all' && show.status !== status) {
         return false
-      }
-
-      if (filters.minRating > 0) {
-        const rating = show.rating.average ?? 0
-        if (rating < filters.minRating) {
-          return false
-        }
       }
 
       return true
     })
 
-    return sortShows(matched, filters.sortBy)
-  }, [shows, filters])
+    return sortShows(matched, sortBy)
+  }, [shows, search, genre, status, sortBy])
 
   const totalPages = Math.max(1, Math.ceil(filteredShows.length / PAGE_SIZE))
   const safePage = Math.min(currentPage, totalPages)
@@ -96,17 +107,42 @@ export function ExplorePage() {
     return filteredShows.slice(startIndex, startIndex + PAGE_SIZE)
   }, [filteredShows, safePage])
 
-  const updateFilter = <K extends keyof ShowFilters>(
-    key: K,
-    value: ShowFilters[K],
+  const hasActiveFilters =
+    search.trim() !== '' ||
+    genre !== 'all' ||
+    status !== 'all' ||
+    sortBy !== DEFAULT_SORT ||
+    currentPage > 1
+
+  const updateUrlParam = (
+    key: 'q' | 'genre' | 'status' | 'sort' | 'page',
+    value: string,
+    resetPage = true,
   ) => {
-    setFilters((prev) => ({ ...prev, [key]: value }))
-    setCurrentPage(1)
+    const next = new URLSearchParams(searchParams)
+
+    const shouldDelete =
+      value === '' ||
+      (key === 'genre' && value === 'all') ||
+      (key === 'status' && value === 'all') ||
+      (key === 'sort' && value === DEFAULT_SORT) ||
+      (key === 'page' && value === '1')
+
+    if (shouldDelete) {
+      next.delete(key)
+    } else {
+      next.set(key, value)
+    }
+
+    if (resetPage && key !== 'page') {
+      next.delete('page')
+    }
+
+    setSearchParams(next, { replace: key === 'q' })
   }
 
   const handleResetFilters = () => {
-    setFilters(INITIAL_FILTERS)
-    setCurrentPage(1)
+    setSearchParams({})
   }
 
   const handleToggleWatchlist = (show: Show) => {
@@ -118,7 +154,7 @@ export function ExplorePage() {
   }
 
   const handlePageChange = (page: number) => {
-    setCurrentPage(page)
+    updateUrlParam('page', String(page), false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -135,89 +171,19 @@ export function ExplorePage() {
         </div>
       </div>
 
-      <div className="filter-bar" role="search" aria-label="Filter katalog tayangan">
-        <div className="field">
-          <label htmlFor="explore-search" className="field__label">
-            Cari Judul
-          </label>
-          <input
-            id="explore-search"
-            type="search"
-            className="field__input"
-            placeholder="Contoh: Breaking Bad, Stranger Things..."
-            value={filters.search}
-            onChange={(event) => updateFilter('search', event.target.value)}
-          />
-        </div>
-
-        <div className="field">
-          <label htmlFor="explore-genre" className="field__label">
-            Genre
-          </label>
-          <select
-            id="explore-genre"
-            className="field__select"
-            value={filters.genre}
-            onChange={(event) => updateFilter('genre', event.target.value)}
-          >
-            <option value="all">Semua Genre</option>
-            {availableGenres.map((genre) => (
-              <option key={genre} value={genre}>
-                {genre}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="field">
-          <label htmlFor="explore-status" className="field__label">
-            Status
-          </label>
-          <select
-            id="explore-status"
-            className="field__select"
-            value={filters.status}
-            onChange={(event) =>
-              updateFilter('status', event.target.value as ShowStatusFilter)
-            }
-          >
-            <option value="all">Semua Status</option>
-            <option value="Running">Running</option>
-            <option value="Ended">Ended</option>
-            <option value="To Be Determined">To Be Determined</option>
-            <option value="In Development">In Development</option>
-          </select>
-        </div>
-
-        <div className="field">
-          <label htmlFor="explore-sort" className="field__label">
-            Urutkan
-          </label>
-          <select
-            id="explore-sort"
-            className="field__select"
-            value={filters.sortBy}
-            onChange={(event) =>
-              updateFilter('sortBy', event.target.value as ShowSortBy)
-            }
-          >
-            <option value="rating_desc">Rating Tertinggi</option>
-            <option value="rating_asc">Rating Terendah</option>
-            <option value="name_asc">Judul (A–Z)</option>
-            <option value="name_desc">Judul (Z–A)</option>
-            <option value="premiered_desc">Terbaru</option>
-            <option value="premiered_asc">Terlama</option>
-          </select>
-        </div>
-
-        <button
-          type="button"
-          className="btn btn--secondary"
-          onClick={handleResetFilters}
-        >
-          Reset
-        </button>
-      </div>
+      <FilterToolbar
+        search={search}
+        genre={genre}
+        status={status}
+        sortBy={sortBy}
+        genres={availableGenres}
+        hasActiveFilters={hasActiveFilters}
+        onSearchChange={(value) => updateUrlParam('q', value)}
+        onGenreChange={(value) => updateUrlParam('genre', value)}
+        onStatusChange={(value) => updateUrlParam('status', value)}
+        onSortChange={(value) => updateUrlParam('sort', value)}
+        onReset={handleResetFilters}
+      />
 
       {loading && (
         <StatusState
