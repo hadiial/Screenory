@@ -11,15 +11,24 @@ import type {
   Show,
   UpdateWatchlistNoteInput,
   WatchlistNote,
+  WatchStatus,
 } from '../types/show'
 
 const STORAGE_KEY = 'screenory_watchlist_v1'
+
+const VALID_STATUSES: WatchStatus[] = [
+  'plan_to_watch',
+  'watching',
+  'completed',
+  'dropped',
+]
 
 export interface WatchlistContextValue {
   items: WatchlistNote[]
   addToWatchlist: (show: Show, initialNote?: UpdateWatchlistNoteInput) => void
   removeFromWatchlist: (showId: number) => void
   updateWatchlistNote: (showId: number, updates: UpdateWatchlistNoteInput) => void
+  clearWatchlistNote: (showId: number) => void
   isInWatchlist: (showId: number) => boolean
   getWatchlistNote: (showId: number) => WatchlistNote | undefined
   clearWatchlist: () => void
@@ -27,20 +36,45 @@ export interface WatchlistContextValue {
 
 const WatchlistContext = createContext<WatchlistContextValue | undefined>(undefined)
 
-function isValidWatchlistNote(value: unknown): value is WatchlistNote {
+function normalizeWatchlistNote(value: unknown): WatchlistNote | null {
   if (typeof value !== 'object' || value === null) {
-    return false
+    return null
   }
 
   const candidate = value as Record<string, unknown>
-  return (
-    typeof candidate.showId === 'number' &&
-    typeof candidate.showName === 'string' &&
-    typeof candidate.note === 'string' &&
+  if (
+    typeof candidate.showId !== 'number' ||
+    typeof candidate.showName !== 'string' ||
+    typeof candidate.note !== 'string' ||
+    typeof candidate.addedAt !== 'string' ||
+    typeof candidate.updatedAt !== 'string'
+  ) {
+    return null
+  }
+
+  const status: WatchStatus =
     typeof candidate.status === 'string' &&
-    typeof candidate.addedAt === 'string' &&
-    typeof candidate.updatedAt === 'string'
-  )
+    VALID_STATUSES.includes(candidate.status as WatchStatus)
+      ? (candidate.status as WatchStatus)
+      : 'plan_to_watch'
+
+  return {
+    showId: candidate.showId,
+    showName: candidate.showName,
+    posterUrl: typeof candidate.posterUrl === 'string' ? candidate.posterUrl : null,
+    genres: Array.isArray(candidate.genres)
+      ? candidate.genres.filter((genre): genre is string => typeof genre === 'string')
+      : [],
+    rating: typeof candidate.rating === 'number' ? candidate.rating : null,
+    premiered: typeof candidate.premiered === 'string' ? candidate.premiered : null,
+    status,
+    noteTitle: typeof candidate.noteTitle === 'string' ? candidate.noteTitle : '',
+    note: candidate.note,
+    personalRating:
+      typeof candidate.personalRating === 'number' ? candidate.personalRating : null,
+    addedAt: candidate.addedAt,
+    updatedAt: candidate.updatedAt,
+  }
 }
 
 function loadWatchlistFromStorage(): WatchlistNote[] {
@@ -59,7 +93,9 @@ function loadWatchlistFromStorage(): WatchlistNote[] {
       return []
     }
 
-    return parsed.filter(isValidWatchlistNote)
+    return parsed
+      .map(normalizeWatchlistNote)
+      .filter((item): item is WatchlistNote => item !== null)
   } catch {
     return []
   }
@@ -83,11 +119,31 @@ export function WatchlistProvider({ children }: WatchlistProviderProps) {
   const addToWatchlist = useCallback(
     (show: Show, initialNote?: UpdateWatchlistNoteInput) => {
       setItems((prev) => {
-        if (prev.some((item) => item.showId === show.id)) {
-          return prev
+        const now = new Date().toISOString()
+        const existingIndex = prev.findIndex((item) => item.showId === show.id)
+
+        if (existingIndex !== -1) {
+          if (!initialNote) {
+            return prev
+          }
+
+          return prev.map((item) =>
+            item.showId === show.id
+              ? {
+                  ...item,
+                  status: initialNote.status ?? item.status,
+                  noteTitle: initialNote.noteTitle ?? item.noteTitle,
+                  note: initialNote.note ?? item.note,
+                  personalRating:
+                    initialNote.personalRating !== undefined
+                      ? initialNote.personalRating
+                      : item.personalRating,
+                  updatedAt: now,
+                }
+              : item,
+          )
         }
 
-        const now = new Date().toISOString()
         const newItem: WatchlistNote = {
           showId: show.id,
           showName: show.name,
@@ -96,6 +152,7 @@ export function WatchlistProvider({ children }: WatchlistProviderProps) {
           rating: show.rating.average,
           premiered: show.premiered,
           status: initialNote?.status ?? 'plan_to_watch',
+          noteTitle: initialNote?.noteTitle ?? '',
           note: initialNote?.note ?? '',
           personalRating: initialNote?.personalRating ?? null,
           addedAt: now,
@@ -123,6 +180,7 @@ export function WatchlistProvider({ children }: WatchlistProviderProps) {
           return {
             ...item,
             status: updates.status ?? item.status,
+            noteTitle: updates.noteTitle ?? item.noteTitle,
             note: updates.note ?? item.note,
             personalRating:
               updates.personalRating !== undefined
@@ -135,6 +193,22 @@ export function WatchlistProvider({ children }: WatchlistProviderProps) {
     },
     [],
   )
+
+  const clearWatchlistNote = useCallback((showId: number) => {
+    setItems((prev) =>
+      prev.map((item) =>
+        item.showId === showId
+          ? {
+              ...item,
+              noteTitle: '',
+              note: '',
+              personalRating: null,
+              updatedAt: new Date().toISOString(),
+            }
+          : item,
+      ),
+    )
+  }, [])
 
   const isInWatchlist = useCallback(
     (showId: number) => items.some((item) => item.showId === showId),
@@ -156,6 +230,7 @@ export function WatchlistProvider({ children }: WatchlistProviderProps) {
       addToWatchlist,
       removeFromWatchlist,
       updateWatchlistNote,
+      clearWatchlistNote,
       isInWatchlist,
       getWatchlistNote,
       clearWatchlist,
@@ -165,6 +240,7 @@ export function WatchlistProvider({ children }: WatchlistProviderProps) {
       addToWatchlist,
       removeFromWatchlist,
       updateWatchlistNote,
+      clearWatchlistNote,
       isInWatchlist,
       getWatchlistNote,
       clearWatchlist,
