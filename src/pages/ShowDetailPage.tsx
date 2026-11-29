@@ -4,6 +4,7 @@ import { StatusState } from '../components/StatusState'
 import { useWatchlist } from '../context/WatchlistContext'
 import { useShowDetail } from '../hooks/useShowDetail'
 import type { Show, WatchlistNote, WatchStatus } from '../types/show'
+import { formatDate } from '../utils/date'
 
 interface ReviewFormErrors {
   noteTitle?: string
@@ -394,7 +395,7 @@ export function ShowDetailPage() {
                 <div>
                   <span className="detail-meta-item__label">Tayang Perdana</span>
                   <span className="detail-meta-item__value">
-                    {show.premiered ?? 'Tidak diketahui'}
+                    {formatDate(show.premiered, 'Tidak diketahui')}
                   </span>
                 </div>
                 <div>
