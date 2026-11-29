@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { Show } from '../types/show'
+import { formatDate } from '../utils/date'
 
 export interface ShowCardProps {
   show: Show
@@ -13,7 +14,7 @@ export function ShowCard({
   onToggleWatchlist,
 }: ShowCardProps) {
   const posterUrl = show.image?.medium ?? show.image?.original ?? null
-  const releaseYear = show.premiered ? show.premiered.slice(0, 4) : 'TBA'
+  const premieredDate = formatDate(show.premiered, 'TBA')
   const ratingLabel =
     show.rating.average !== null ? show.rating.average.toFixed(1) : 'N/A'
 
@@ -41,7 +42,7 @@ export function ShowCard({
         <div>
           <h3 className="show-card__title">{show.name}</h3>
           <div className="show-card__meta">
-            {releaseYear}
+            {premieredDate}
             {show.language ? ` · ${show.language}` : ''}
           </div>
         </div>

@@ -132,16 +132,6 @@ textarea {
   box-shadow: var(--shadow-glow);
 }
 
-.navbar__identity {
-  font-size: 0.78rem;
-  font-weight: 500;
-  color: var(--text-secondary);
-  background: rgba(49, 46, 129, 0.45);
-  border: 1px solid var(--border-subtle);
-  padding: 0.25rem 0.65rem;
-  border-radius: var(--radius-full);
-}
-
 .navbar__links {
   display: flex;
   align-items: center;

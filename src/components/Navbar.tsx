@@ -17,9 +17,6 @@ export function Navbar() {
             </span>
             <span>Screenory</span>
           </Link>
-          <span className="navbar__identity">
-            Salman Hadi Al Ghifari
-          </span>
         </div>
 
         <nav className="navbar__links" aria-label="Navigasi utama">

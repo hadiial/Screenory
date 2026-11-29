@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { StatusState } from '../components/StatusState'
 import { useWatchlist } from '../context/WatchlistContext'
 import type { WatchlistNote, WatchStatus } from '../types/show'
+import { formatDate } from '../utils/date'
 
 type WatchlistFilter = 'all' | WatchStatus
 
@@ -142,7 +143,7 @@ function WatchlistCard({
             </Link>
             <div className="show-card__meta">
               {STATUS_LABELS[item.status]}
-              {item.premiered ? ` · ${item.premiered.slice(0, 4)}` : ''}
+              {item.premiered ? ` · ${formatDate(item.premiered)}` : ''}
               {item.rating !== null ? ` · ★ ${item.rating.toFixed(1)}` : ''}
               {item.genres.length > 0
                 ? ` · ${item.genres.slice(0, 3).join(', ')}`
@@ -351,8 +352,7 @@ function WatchlistCard({
 
         <div className="watchlist-item__footer">
           <span>
-            Terakhir diperbarui:{' '}
-            {new Date(item.updatedAt).toLocaleString('id-ID')}
+            Terakhir diperbarui: {formatDate(item.updatedAt)}
           </span>
         </div>
       </div>
