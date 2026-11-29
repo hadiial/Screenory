@@ -27,9 +27,6 @@ export function Navbar() {
               </span>
               <span>Screenory</span>
             </Link>
-            <span className="navbar__identity">
-              Salman Hadi Al Ghifari - NIM 1247050065
-            </span>
           </div>
 
           <button
