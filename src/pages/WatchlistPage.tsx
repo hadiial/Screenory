@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { PosterImage } from '../components/PosterImage'
 import { StatusState } from '../components/StatusState'
 import { useWatchlist } from '../context/WatchlistContext'
 import type { WatchlistNote, WatchStatus } from '../types/show'
@@ -125,11 +126,7 @@ function WatchlistCard({
         className="watchlist-item__poster"
         aria-label={`Lihat detail ${item.showName}`}
       >
-        {item.posterUrl ? (
-          <img src={item.posterUrl} alt={`Poster ${item.showName}`} />
-        ) : (
-          <div className="show-card__placeholder">No Poster</div>
-        )}
+        <PosterImage src={item.posterUrl} title={item.showName} />
       </Link>
 
       <div>
