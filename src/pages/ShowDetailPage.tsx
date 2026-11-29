@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { PosterImage } from '../components/PosterImage'
 import { StatusState } from '../components/StatusState'
 import { useWatchlist } from '../context/WatchlistContext'
 import { useShowDetail } from '../hooks/useShowDetail'
@@ -346,14 +347,11 @@ export function ShowDetailPage() {
         <>
           <article className="detail-card">
             <div className="detail-card__poster">
-              {show.image?.original || show.image?.medium ? (
-                <img
-                  src={show.image.original ?? show.image.medium}
-                  alt={`Poster ${show.name}`}
-                />
-              ) : (
-                <div className="show-card__placeholder">Poster tidak tersedia</div>
-              )}
+              <PosterImage
+                src={show.image?.original ?? show.image?.medium}
+                title={show.name}
+                loading="eager"
+              />
             </div>
 
             <div>

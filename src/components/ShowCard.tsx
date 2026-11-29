@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { Show } from '../types/show'
 import { formatDate } from '../utils/date'
+import { PosterImage } from './PosterImage'
 
 export interface ShowCardProps {
   show: Show
@@ -21,16 +22,11 @@ export function ShowCard({
   return (
     <article className="show-card">
       <div className="show-card__media">
-        {posterUrl ? (
-          <img
-            src={posterUrl}
-            alt={`Poster ${show.name}`}
-            className="show-card__image"
-            loading="lazy"
-          />
-        ) : (
-          <div className="show-card__placeholder">Poster tidak tersedia</div>
-        )}
+        <PosterImage
+          src={posterUrl}
+          title={show.name}
+          className="show-card__image"
+        />
 
         <span className="show-card__status">{show.status}</span>
         <span className="show-card__rating" aria-label={`Rating ${ratingLabel}`}>
